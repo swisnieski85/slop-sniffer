@@ -1,21 +1,22 @@
 # SlopSniffer
 
-**SlopSniffer** is a Google Chrome extension that automatically detects and blocks AI-generated content ("slop") on LinkedIn posts. It identifies posts with telltale AI writing patterns and covers them with a friendly warning overlay, giving users control over what content they consume.
+**SlopSniffer** is a Google Chrome extension that automatically detects and blocks AI-generated content ("slop") in LinkedIn posts and comments. It identifies posts with telltale AI writing patterns and hides them, by default behind a friendly warning overlay, giving users control over what content they consume.
 
 ⚠️ SlopSniffer is constantly improving! **Check back often** for updates. ⚠️
 
 ## Status
 
 **Beta Release**
-This is version `1.3` - a working Chrome extension ready for testing. The detection algorithm uses three distinct heuristics, with one more heuristic and several other improvements still planned. Because the extension is still in development, it is not a packed extension available through the Google chrome Web Store. It must be downloaded and then loaded as an unpacked extension (steps on doing this are included below).
+This is version `1.5` - a working Chrome extension ready for testing. The detection algorithm uses three distinct heuristics, with one more heuristic and several other improvements still planned. Because the extension is still in development, it is not a packed extension available through the Google chrome Web Store. It must be downloaded and then loaded as an unpacked extension (steps on doing this are included below).
 
 ## Features
 
 - **Regex-Based Detection**: Quickly identifies posts and comments containing classic signs of AI authorship (e.g., a contrast-framed sentence containing an em-dash: "it's not just stunning—it's brave")
 - **Comment Detection**: Analyzes LinkedIn comments in addition to posts, with compact overlays for flagged comments
 - **Job Posting Exemption**: Automatically excludes LinkedIn job advertisements from detection, ensuring you never miss career opportunities
-- **Clean Interface**: Covers suspected AI content with gold-bordered overlays indicating the reason the content was identified as AI-generated
-- **User Control**: "Show me the slop, anyway!" button (or "Show anyway" for comments) to reveal content when desired
+- **Clean Interface**: Covers suspected AI content with gold-bordered overlays indicating the reason the content was identified as AI-generated, with a compact layout for short posts
+- **User Control**: "Show me the slop, anyway!" button to reveal content when desired
+- **Display Modes**: Choose in the toolbar popup whether flagged content is covered with an overlay, collapsed to a one-line bar, or removed from the feed. In Removed mode, the toolbar icon shows how many posts and comments were hidden on the page
 - **Feedback System**: Optional feedback buttons to help improve detection accuracy
 - **Performance Optimized**: Debounced processing that won't slow down LinkedIn
 
@@ -65,9 +66,10 @@ If you don't have Git installed, you have two options:
 ## Usage
 
 1. **Browse LinkedIn normally** - SlopSniffer runs automatically in the background
-2. **AI posts get flagged** - Suspected AI-generated posts will be covered with a gold-bordered overlay
-3. **Choose to view or skip** - Click "Show me the slop, anyway!" to reveal the content
-4. **Provide feedback** (optional) - Help improve detection by marking posts as correctly/incorrectly identified
+2. **AI posts get flagged** - Suspected AI-generated posts and comments will be covered with a gold-bordered overlay (or collapsed or removed, depending on your display mode)
+3. **Choose to view or skip** - Click "Show me the slop, anyway!" on an overlay, or "Show" on a collapsed bar, to reveal the content
+4. **Change how posts are hidden** (optional) - Click the SlopSniffer icon in the Chrome toolbar and pick Overlay, Collapsed, or Removed. In Removed mode, the icon shows how many posts and comments were hidden on the page. If the icon is not visible, click the puzzle-piece Extensions button and pin SlopSniffer
+5. **Provide feedback** (optional) - Help improve detection by marking posts as correctly/incorrectly identified
 
 ## Feedback System
 
@@ -78,7 +80,7 @@ The extension includes an optional feedback system to help improve detection acc
 If you'd like to help improve SlopSniffer by providing feedback on detection accuracy:
 
 1. Ensure you have downloaded the latest version of SlopSniffer and loaded it into your Google Chrome extensions.
-2. When you see a masked post in your LinkedIn feed, click "Show me the slop, anyway!" and then scroll the bottom to see feedback buttons for the post.
+2. When you see a masked post in your LinkedIn feed, click "Show me the slop, anyway!" (or "Show" on a collapsed bar) and then scroll to the bottom to see feedback buttons for the post. Removed posts can't be revealed, so use the Overlay or Collapsed display mode while testing.
 3. Click the appropriate button to submit feedback. If the post border changes and the buttons disappear, you know feedback has been submitted successfully.
 
 Your feedback helps train the algorithm and reduces false positives for everyone!
@@ -88,7 +90,7 @@ Your feedback helps train the algorithm and reduces false positives for everyone
 Currently uses three heuristics that catch common AI writing patterns often seen in LinkedIn posts:
 
 ### 1. Contrast Framing (Inline)
-**Pattern:** Sentences containing dash-like characters where the clause before the dash includes negation words (e.g., "not", "isn't", "don't"), indicating contrast framing.
+**Pattern:** Sentences containing dash-like characters (an em dash, or a hyphen, en dash, or double hyphen `--` surrounded by spaces) where the clause before the dash includes negation words (e.g., "not", "isn't", "don't"), indicating contrast framing.
 **Examples flagged:**
 - "It's not just innovative — it's revolutionary"
 - "This isn't your average solution - it's transformative"
@@ -97,11 +99,13 @@ Currently uses three heuristics that catch common AI writing patterns often seen
 ### 2. Contrast Framing (Sequential)
 **Pattern**: Contrast framing across several successive sentences.
 **Examples flagged:**
-- A sentence starting with **"Not because "** immediately followed by a sentence starting with **"Because "**.  ("Not because you're weak. Because you're strong.")
+- A sentence starting with **"Not because "** immediately followed by a sentence starting with **"Because "** or **"But because "**.  ("Not because you're weak. Because you're strong.")
 - A sentence starting with **"Sometimes "** that contains a negation word, followed by a sentence starting with **"It's"** (or "It's").  ("Sometimes it's not about raising your voice. It's about being heard.")
 - A sentence starting with **"This isn't"** immediately followed by a sentence starting with **"It's"**. ("This isn't about efficiency. It's about erosion.")
 - Any sentence containing a negation word, followed by a sentence starting with **"It's"**. ("The difficulty isn't X. It's Y.")
 - Any sentence containing a negation word, followed by a sentence starting with **"It was"**. ("The code wasn't AI-generated. It was collaboratively discovered.")
+- A sentence starting with **"I'm not "** immediately followed by a sentence starting with **"I'm "**. ("I'm not looking to perform. I'm looking for alignment.")
+- A sentence starting with **"You're not "** immediately followed by a sentence starting with **"You're "**. ("You're not terrible. You're just under-resourced.")
 
 ### 3. Negative Tricolon
 **Pattern:** Three consecutive sentences beginning with negation words or phrases such as "No", "Not", or the sequence "Not for", "Not for", then "For". Also triggers if two negation-starting sentences are followed by one starting with "Just".
@@ -136,7 +140,7 @@ Pull requests welcome! This project is actively maintained and interfaces may ev
 
 ## Privacy
 
-SlopSniffer processes post content locally in your browser. No post content is transmitted externally unless you explicitly submit feedback (even then, the only data stored is your feedback, the timestamp, the LinkedIn post ID, and the SlopSniffer version number; no other data is stored regarding the user).
+SlopSniffer processes post content locally in your browser. Your display mode setting is saved in Chrome's extension storage, which syncs it between your own Chrome installations if Chrome sync is turned on. No post content is transmitted externally unless you explicitly submit feedback (even then, the only data stored is your feedback, the timestamp, the LinkedIn post ID, and the SlopSniffer version number; no other data is stored regarding the user).
 
 ## License
 

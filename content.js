@@ -48,25 +48,81 @@ function isJobPosting(postElement) {
   return false;
 }
 
-function overlayPost(postElement, reason) {
+// Applies the full (stacked) or compact (side-by-side) layout to a post overlay.
+function setPostOverlayLayout(parts, compact) {
+  const { overlay, img, textBlock, text, reasonText, version } = parts;
+
+  Object.assign(overlay.style, {
+    flexDirection: compact ? "row" : "column",
+    justifyContent: compact ? "center" : "flex-start",
+    padding: compact ? "8px 16px" : "20px 8px 8px",
+    gap: compact ? "16px" : "0",
+  });
+
+  // Width and height are both set so the layout can be measured before the image loads
+  img.style.width = compact ? "48px" : "80px";
+  img.style.height = compact ? "48px" : "80px";
+  img.style.marginBottom = compact ? "0" : "10px";
+  img.style.flexShrink = "0";
+
+  textBlock.style.alignItems = compact ? "flex-start" : "center";
+  textBlock.style.textAlign = compact ? "left" : "center";
+
+  text.style.fontSize = compact ? "14px" : "";
+  reasonText.style.fontSize = compact ? "12px" : "13px";
+  reasonText.style.marginBottom = compact ? "6px" : "12px";
+  version.style.display = compact ? "none" : "";
+}
+
+// Picks the largest layout that fits inside the post, so the reveal button stays visible.
+function fitPostOverlay(parts, postElement, originalMinHeight) {
+  const { overlay, img, textBlock } = parts;
+
+  postElement.style.minHeight = originalMinHeight;
+
+  setPostOverlayLayout(parts, false);
+  // Column layout starts at the top, so any overflow shows up in scrollHeight
+  if (overlay.scrollHeight <= overlay.clientHeight) {
+    return;
+  }
+
+  setPostOverlayLayout(parts, true);
+  // Row layout centers its items vertically, so measure the tallest one directly
+  const styles = getComputedStyle(overlay);
+  const neededHeight =
+    Math.max(img.offsetHeight, textBlock.offsetHeight) +
+    parseFloat(styles.paddingTop) +
+    parseFloat(styles.paddingBottom);
+  if (neededHeight <= overlay.clientHeight) {
+    return;
+  }
+
+  // Too short even for the compact layout: make the post tall enough to show it
+  const borders = parseFloat(styles.borderTopWidth) + parseFloat(styles.borderBottomWidth);
+  postElement.style.minHeight = `${Math.ceil(neededHeight + borders)}px`;
+}
+
+// "Overlay" mode for posts. Returns { node, teardown } like the other presentation functions.
+function overlayPost(postElement, reason, onReveal) {
   const overlay = document.createElement("div");
   overlay.className = "slop-sniffer-overlay";
 
   const img = document.createElement("img");
   img.src = chrome.runtime.getURL("logo.png");
   img.alt = "SlopSniffer logo";
-  img.style.width = "80px";
-  img.style.marginBottom = "10px";
+
+  const textBlock = document.createElement("div");
+  textBlock.style.display = "flex";
+  textBlock.style.flexDirection = "column";
+  textBlock.style.minWidth = "0";
 
   const text = document.createElement("p");
   text.innerText = "Woof! AI-Generated Content Detected!";
   text.style.fontWeight = "bold";
-  
+
   const reasonText = document.createElement("p");
   reasonText.innerText = `AI Content Pattern Detected: ${reason}`;
-  reasonText.style.fontSize = "13px";
   reasonText.style.color = "#DAA520";
-  reasonText.style.marginBottom = "12px";
   reasonText.style.fontWeight = "500";
   reasonText.style.fontStyle = "italic";
 
@@ -85,23 +141,23 @@ function overlayPost(postElement, reason) {
   button.style.padding = "6px 12px";
   button.style.background = "#f9f9f9";
 
-  button.addEventListener("click", () => {
-    // Instead of removing overlay, show the post with feedback buttons
-    overlay.style.transition = "opacity 0.3s ease";
-    overlay.style.opacity = 0;
-    
-    setTimeout(() => {
-      overlay.remove();
-      // Add persistent gold border and feedback buttons
-      addFeedbackUI(postElement, reason);
-    }, 300);
+  const originalMinHeight = postElement.style.minHeight;
+  const originalPosition = postElement.style.position;
+  const parts = { overlay, img, textBlock, text, reasonText, version };
+
+  // Re-fit when the post changes size, e.g. when its images finish loading
+  const resizeObserver = new ResizeObserver(() => {
+    fitPostOverlay(parts, postElement, originalMinHeight);
   });
 
+  button.addEventListener("click", onReveal);
+
+  textBlock.appendChild(text);
+  textBlock.appendChild(reasonText);
+  textBlock.appendChild(version);
+  textBlock.appendChild(button);
   overlay.appendChild(img);
-  overlay.appendChild(text);
-  overlay.appendChild(reasonText);
-  overlay.appendChild(version);
-  overlay.appendChild(button);
+  overlay.appendChild(textBlock);
 
   // Style the overlay
   Object.assign(overlay.style, {
@@ -110,13 +166,11 @@ function overlayPost(postElement, reason) {
     left: 0,
     width: "100%",
     height: "100%",
+    boxSizing: "border-box",
     backgroundColor: "white",
     border: "3px solid gold",
     display: "flex",
-    flexDirection: "column",
-    justifyContent: "flex-start",
     alignItems: "center",
-    paddingTop: "20px",
     zIndex: 50,
   });
 
@@ -124,9 +178,22 @@ function overlayPost(postElement, reason) {
   // Always use the main post element, not a sub-container
   postElement.style.position = "relative";
   postElement.appendChild(overlay);
+
+  fitPostOverlay(parts, postElement, originalMinHeight);
+  resizeObserver.observe(postElement);
+
+  return {
+    node: overlay,
+    teardown: () => {
+      resizeObserver.disconnect();
+      overlay.remove();
+      postElement.style.minHeight = originalMinHeight;
+      postElement.style.position = originalPosition;
+    },
+  };
 }
 
-function overlayComment(commentElement, reason) {
+function overlayComment(commentElement, reason, onReveal) {
   const overlay = document.createElement("div");
   overlay.className = "slop-sniffer-comment-overlay";
 
@@ -145,18 +212,7 @@ function overlayComment(commentElement, reason) {
   button.style.background = "#f9f9f9";
   button.style.fontSize = "11px";
 
-  button.addEventListener("click", () => {
-    overlay.style.transition = "opacity 0.3s ease";
-    overlay.style.opacity = 0;
-
-    setTimeout(() => {
-      overlay.remove();
-      // Add gold border box around revealed comment
-      commentElement.style.setProperty('border', '2px solid gold', 'important');
-      commentElement.style.setProperty('border-radius', '4px', 'important');
-      commentElement.style.setProperty('padding', '8px', 'important');
-    }, 300);
-  });
+  button.addEventListener("click", onReveal);
 
   overlay.appendChild(text);
   overlay.appendChild(button);
@@ -180,9 +236,223 @@ function overlayComment(commentElement, reason) {
   });
 
   // Apply overlay to entire comment article (covers profile pic, name, and content)
+  const originalPosition = commentElement.style.position;
   commentElement.style.position = "relative";
   commentElement.appendChild(overlay);
+
+  return {
+    node: overlay,
+    teardown: () => {
+      overlay.remove();
+      commentElement.style.position = originalPosition;
+    },
+  };
 }
+
+// Sets inline styles with !important and returns a function that puts the previous values back.
+function overrideStyles(element, styles) {
+  const saved = Object.keys(styles).map((property) => [
+    property,
+    element.style.getPropertyValue(property),
+    element.style.getPropertyPriority(property),
+  ]);
+  for (const [property, value] of Object.entries(styles)) {
+    element.style.setProperty(property, value, "important");
+  }
+  return () => {
+    for (const [property, value, priority] of saved) {
+      if (value) {
+        element.style.setProperty(property, value, priority);
+      } else {
+        element.style.removeProperty(property);
+      }
+    }
+  };
+}
+
+// "Collapsed" mode: shrinks the post or comment to a one-line bar with a Show button.
+function collapseElement(element, kind, reason, onReveal) {
+  const barHeight = kind === "post" ? 44 : 36;
+
+  const bar = document.createElement("div");
+  bar.className = "slop-sniffer-collapsed";
+
+  const img = document.createElement("img");
+  img.src = chrome.runtime.getURL("logo.png");
+  img.alt = "SlopSniffer logo";
+  Object.assign(img.style, { width: "24px", height: "24px", flexShrink: "0" });
+
+  const label = document.createElement("span");
+  label.innerText = `${kind === "post" ? "Post" : "Comment"} hidden by SlopSniffer: ${reason}`;
+  label.title = label.innerText;
+  Object.assign(label.style, {
+    flex: "1",
+    minWidth: "0",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    color: "#666",
+  });
+
+  const button = document.createElement("button");
+  button.innerText = "Show";
+  Object.assign(button.style, {
+    cursor: "pointer",
+    border: "1px solid #ccc",
+    padding: "2px 10px",
+    background: "#f9f9f9",
+    flexShrink: "0",
+  });
+  button.addEventListener("click", onReveal);
+
+  bar.appendChild(img);
+  bar.appendChild(label);
+  bar.appendChild(button);
+
+  Object.assign(bar.style, {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: "100%",
+    height: "100%",
+    boxSizing: "border-box",
+    display: "flex",
+    alignItems: "center",
+    gap: "10px",
+    padding: "0 12px",
+    backgroundColor: "white",
+    border: "2px solid gold",
+    fontSize: "13px",
+    zIndex: 50,
+  });
+
+  const restoreStyles = overrideStyles(element, {
+    position: "relative",
+    "box-sizing": "border-box",
+    height: `${barHeight}px`,
+    "min-height": "0",
+    "max-height": `${barHeight}px`,
+    overflow: "hidden",
+  });
+  element.appendChild(bar);
+
+  return {
+    node: bar,
+    teardown: () => {
+      bar.remove();
+      restoreStyles();
+    },
+  };
+}
+
+// "Removed" mode: hides the post or comment completely.
+function removeElement(element) {
+  return { node: null, teardown: overrideStyles(element, { display: "none" }) };
+}
+
+function markRevealedComment(commentElement) {
+  // Add gold border box around revealed comment
+  commentElement.style.setProperty('border', '2px solid gold', 'important');
+  commentElement.style.setProperty('border-radius', '4px', 'important');
+  commentElement.style.setProperty('padding', '8px', 'important');
+}
+
+// ---- Display mode ----
+// The user picks a mode in the toolbar popup (popup.html). It applies to posts and comments.
+
+const DISPLAY_MODES = ["overlay", "collapsed", "removed"];
+const DEFAULT_DISPLAY_MODE = "overlay";
+let displayMode = DEFAULT_DISPLAY_MODE;
+
+// How each flagged element is currently hidden: { node, teardown }
+const presentations = new WeakMap();
+// Flagged elements hidden on the current page, for the toolbar badge in "removed" mode
+const hiddenElements = new Set();
+
+function normalizeDisplayMode(mode) {
+  return DISPLAY_MODES.includes(mode) ? mode : DEFAULT_DISPLAY_MODE;
+}
+
+function updateBadge() {
+  const count = displayMode === "removed" ? hiddenElements.size : 0;
+  try {
+    chrome.runtime.sendMessage({ type: "slopCount", count }).catch(() => {});
+  } catch (error) {
+    // The extension was reloaded and this content script is orphaned; nothing to update
+  }
+}
+
+// Hides an element in the current display mode, replacing any earlier presentation.
+function applyDisplayMode(element) {
+  presentations.get(element)?.teardown();
+
+  const kind = element.dataset.slopKind;
+  const reason = element.dataset.slopReason;
+  const onReveal = () => revealFlagged(element);
+
+  let presentation;
+  if (displayMode === "removed") {
+    presentation = removeElement(element);
+  } else if (displayMode === "collapsed") {
+    presentation = collapseElement(element, kind, reason, onReveal);
+  } else if (kind === "post") {
+    presentation = overlayPost(element, reason, onReveal);
+  } else {
+    presentation = overlayComment(element, reason, onReveal);
+  }
+  presentations.set(element, presentation);
+}
+
+function hideFlagged(element, kind, reason) {
+  // The user already chose to see this one
+  if (element.dataset.slopState === "revealed") {
+    return;
+  }
+  element.dataset.slopKind = kind;
+  element.dataset.slopReason = reason;
+  element.dataset.slopState = "hidden";
+  hiddenElements.add(element);
+  applyDisplayMode(element);
+  updateBadge();
+}
+
+function revealFlagged(element) {
+  const presentation = presentations.get(element);
+  if (!presentation) {
+    return;
+  }
+  presentations.delete(element);
+  hiddenElements.delete(element);
+  element.dataset.slopState = "revealed";
+  updateBadge();
+
+  const finish = () => {
+    presentation.teardown();
+    if (element.dataset.slopKind === "post") {
+      // Add persistent gold border and feedback buttons
+      addFeedbackUI(element, element.dataset.slopReason);
+    } else {
+      markRevealedComment(element);
+    }
+  };
+
+  if (presentation.node) {
+    presentation.node.style.transition = "opacity 0.3s ease";
+    presentation.node.style.opacity = 0;
+    setTimeout(finish, 300);
+  } else {
+    finish();
+  }
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "sync" || !changes.displayMode) {
+    return;
+  }
+  displayMode = normalizeDisplayMode(changes.displayMode.newValue);
+  document.querySelectorAll('[data-slop-state="hidden"]').forEach(applyDisplayMode);
+  updateBadge();
+});
 
 function addFeedbackUI(postElement, reason) {
   // Add gold border to the post with !important to override LinkedIn's styles
@@ -369,7 +639,7 @@ function processComments() {
     const text = contentSection.innerText;
     const result = SlopSniffer.sniff(text);
     if (result.detected) {
-      overlayComment(comment, result.reason);
+      hideFlagged(comment, "comment", result.reason);
     }
   });
 }
@@ -402,7 +672,7 @@ function processPosts() {
 
     const result = SlopSniffer.sniff(text);
     if (result.detected) {
-      overlayPost(post, result.reason);
+      hideFlagged(post, "post", result.reason);
     }
   });
 }
@@ -462,19 +732,33 @@ const observer = new MutationObserver((mutations) => {
   }
 });
 
-// More specific observation target - LinkedIn's main feed container
-const feedContainer = document.querySelector('[role="main"]') || document.querySelector('main') || document.querySelector('#workspace') || document.body;
+function start() {
+  // More specific observation target - LinkedIn's main feed container
+  const feedContainer = document.querySelector('[role="main"]') || document.querySelector('main') || document.querySelector('#workspace') || document.body;
 
-observer.observe(feedContainer, {
-  childList: true,
-  subtree: true,
-});
+  observer.observe(feedContainer, {
+    childList: true,
+    subtree: true,
+  });
 
-// Initial processing when page loads
-window.addEventListener("load", () => {
-  // Small delay to let LinkedIn finish loading
-  setTimeout(processAll, 1000);
-});
+  // Initial processing when page loads, after a small delay to let LinkedIn finish loading.
+  // The content script can run after the load event, so check whether it has already fired.
+  if (document.readyState === "complete") {
+    setTimeout(processAll, 1000);
+  } else {
+    window.addEventListener("load", () => {
+      setTimeout(processAll, 1000);
+    });
+  }
+}
+
+// Read the display mode before processing anything, so flagged posts are hidden the right way
+chrome.storage.sync.get({ displayMode: DEFAULT_DISPLAY_MODE })
+  .then((settings) => {
+    displayMode = normalizeDisplayMode(settings.displayMode);
+  })
+  .catch(() => {})
+  .finally(start);
 
 // Also process when navigating within LinkedIn (SPA behavior)
 let lastUrl = location.href;
@@ -482,6 +766,9 @@ new MutationObserver(() => {
   const url = location.href;
   if (url !== lastUrl) {
     lastUrl = url;
+    // The badge counts posts hidden on the current page only
+    hiddenElements.clear();
+    updateBadge();
     // Clear processed flags when navigating to new page
     document.querySelectorAll('[data-slop-processed]').forEach(el => {
       el.removeAttribute('data-slop-processed');

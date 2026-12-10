@@ -4,6 +4,19 @@ All notable changes to the SlopSniffer project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-10
+### Added
+- A settings popup, opened from the SlopSniffer icon in the Chrome toolbar, for choosing how flagged posts and comments are hidden:
+  - **Overlay** (default): the existing gold-bordered notice.
+  - **Collapsed**: a one-line bar with the detection reason and a Show button.
+  - **Removed**: the post or comment is hidden completely, and the toolbar icon shows how many were hidden on the page.
+- Changing the setting applies right away to posts already hidden in open LinkedIn tabs. Posts you have chosen to show stay visible.
+- The extension now requests the `storage` permission, to save the setting, and has a background service worker, to set the toolbar icon's count.
+
+### Fixed
+- The "Show me the slop, anyway!" button was cut off on short posts. Posts too short for the full overlay now get a compact layout with a smaller logo beside the text and no version line. A post too short even for that is given a minimum height that fits the overlay. The layout is re-checked when a post changes size.
+
+
 ## [1.4.0] - 2026-03-28
 ### Added
 - Contrast Framing (Sequential) Pattern 7: detects `"You're not [X]. You're [Y]."` constructions. (I should've incremented the major version before, darn it.)
