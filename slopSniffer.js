@@ -200,7 +200,8 @@ const SlopSniffer = (() => {
         const second = sentences[i + 1];
         const third = sentences[i + 2];
 
-        // Existing check for three successive sentences beginning with "No" or "Not", or two and then "Just"
+        // Two successive sentences beginning with "No" or "Not", followed by a third that
+        // begins with the same word, begins with "Just", or is only "That." or "This."
         let negWord = null;
         if (startsWithWord(first, 'No ') && startsWithWord(second, 'No ')) {
           negWord = 'No ';
@@ -217,6 +218,15 @@ const SlopSniffer = (() => {
             };
           }
           if (startsWithWord(third, 'Just ')) {
+            return {
+              detected: true,
+              reason: "Negative Tricolon",
+              heuristic: "negative_tricolon"
+            };
+          }
+          // Third sentence is only "That." or "This."
+          // Catches: "Not coffee. Not your alarm. That."
+          if (/^(?:That|This)[.!]*$/i.test(third)) {
             return {
               detected: true,
               reason: "Negative Tricolon",

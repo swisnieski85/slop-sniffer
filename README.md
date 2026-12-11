@@ -7,7 +7,7 @@
 ## Status
 
 **Beta Release**
-This is version `1.5` - a working Chrome extension ready for testing. The detection algorithm uses three distinct heuristics, with one more heuristic and several other improvements still planned. Because the extension is still in development, it is not a packed extension available through the Google chrome Web Store. It must be downloaded and then loaded as an unpacked extension (steps on doing this are included below).
+This is version `1.6` - a working Chrome extension ready for testing. The detection algorithm uses three distinct heuristics, with one more heuristic and several other improvements still planned. Because the extension is still in development, it is not a packed extension available through the Google chrome Web Store. It must be downloaded and then loaded as an unpacked extension (steps on doing this are included below).
 
 ## Features
 
@@ -108,10 +108,11 @@ Currently uses three heuristics that catch common AI writing patterns often seen
 - A sentence starting with **"You're not "** immediately followed by a sentence starting with **"You're "**. ("You're not terrible. You're just under-resourced.")
 
 ### 3. Negative Tricolon
-**Pattern:** Three consecutive sentences beginning with negation words or phrases such as "No", "Not", or the sequence "Not for", "Not for", then "For". Also triggers if two negation-starting sentences are followed by one starting with "Just".
+**Pattern:** Three consecutive sentences beginning with negation words or phrases such as "No", "Not", or the sequence "Not for", "Not for", then "For". Also triggers if two negation-starting sentences are followed by one starting with "Just", or by a sentence that is only "That." or "This."
 **Example flagged:**
 - "Not HR. Not your manager. Not the economy."
 - "No skill. No talent. Just vibes."
+- "Not coffee. Not your alarm. That."
 
 ---
 

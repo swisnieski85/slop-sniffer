@@ -4,6 +4,11 @@ All notable changes to the SlopSniffer project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-11
+### Added
+- Negative Tricolon now also detects two sentences beginning with "Not" or "No" followed by a sentence that is only "That." or "This." (e.g., "Not coffee. Not your alarm. That.").
+
+
 ## [1.5.0] - 2026-12-10
 ### Added
 - A settings popup, opened from the SlopSniffer icon in the Chrome toolbar, for choosing how flagged posts and comments are hidden:
